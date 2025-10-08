@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>TikTok Defuse — Static Game</title>
+<style>
+  :root{
+    --bg: #0f1724;
+    --card: #0b1220;
+    --accent: #ffcc00;
+    --danger: #ff5252;
+    --muted: #93a3b8;
+    --glass: rgba(255,255,255,0.03);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;
+    background:
+      radial-gradient(1200px 600px at 10% 10%, rgba(255,200,0,0.04), transparent 6%),
+      radial-gradient(800px 400px at 90% 90%, rgba(0,140,255,0.03), transparent 8%),
+      var(--bg);
+    color:#e6eef8;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+  }
+
+  .wrap{
+    width:100%;
+    max-width:1100px;
+    display:grid;
+    grid-template-columns: 320px 1fr;
+    gap:22px;
+  }
+
+  .panel{
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:14px;
+    padding:18px;
+    box-shadow: 0 6px 20px rgba(2,6,23,0.7);
+    border: 1px solid rgba(255,255,255,0.03);
+  }
+
+  header.app-head{
+    grid-column: 1 / -1;
+    display:flex;
+    align-items:center;
+    gap:16px;
+    margin-bottom:6px;
+  }
+  .logo{
+    width:64px;height:64px;border-radius:12px;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,var(--accent),#ff8a00);
+    color:#091425;font-weight:800;font-size:20px;
+    box-shadow: 0 6px 18px rgba(255,160,40,0.12), inset 0 -6px 16px rgba(0,0,0,0.12);
+  }
+  h1{margin:0;font-size:20px}
+  p.lead{margin:0;color:var(--muted);font-size:13px}
+
+  /* Left panel (controls & stats) */
+  .controls{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:10px;
+  }
+  .stat{
+    background:var(--glass);
+    padding:12px;border-radius:10px;text-align:center;
+    font-weight:600;
+  }
+  .stat small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+
+  .buttons{display:flex;gap:8px;margin-top:6px}
+  button.btn{
+    padding:10px 12px;border-radius:10px;border:0;cursor:pointer;font-weight:700;
+    background:linear-gradient(180deg,#1f2937,#111827);color:#fff;
+    box-shadow: 0 6px 12px rgba(2,6,23,0.5);
+  }
+  button.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted);font-weight:600}
+  button.btn.danger{background:linear-gradient(180deg,var(--danger),#b30f0f);color:white}
+
+  .instructions{
+    margin-top:6px;font-size:13px;color:var(--muted);line-height:1.35;
+    background: linear-gradient(180deg, rgba(255,255,255,0.01), transparent);
+    padding:10px;border-radius:8px;
+  }
+
+  /* Game board */
+  .board{
+    display:grid;
+    grid-template-columns: repeat(auto-fill,minmax(140px,1fr));
+    gap:18px;
+    align-content:start;
+    min-height:380px;
+    padding:8px;
+  }
+
+  .bomb{
+    position:relative;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:12px;
+    padding:14px;
+    min-height:110px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    align-items:center;
+    justify-content:center;
+    box-shadow: inset 0 -8px 18px rgba(0,0,0,0.25);
+    transition:transform .12s ease, box-shadow .12s ease;
+    user-select:none;
+    cursor:pointer;
+    border:1px solid rgba(255,255,255,0.03);
+  }
+  .bomb:active{transform:scale(.98)}
+  .bomb .dial{
+    width:68px;height:68px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(180deg,#071022,#0c1a2b);
+    box-shadow: 0 8px 18px rgba(0,0,0,0.5), inset 0 -6px 14px rgba(255,255,255,0.02);
+    position:relative;
+  }
+
+  .timer{
+    position:absolute;bottom:10px;font-weight:800;font-size:16px;
+    color:var(--accent);letter-spacing:0.6px;
+  }
+  .progress-ring{
+    position:absolute;left:0;top:0;width:68px;height:68px;border-radius:50%;pointer-events:none;
+    transform: rotate(-90deg);
+  }
+  .bomb .label{font-weight:700}
+  .bomb .sub{font-size:12px;color:var(--muted);margin-top:-4px}
+
+  .explode{
+    animation:bang .9s ease both;
+  }
+  @keyframes bang{
+    0%{transform:scale(1);box-shadow:0 0 0 rgba(255,80,80,0)}
+    25%{transform:scale(1.06)}
+    60%{transform:scale(.92)}
+    100%{transform:scale(1);box-shadow:0 0 80px rgba(255,80,80,0.18)}
+  }
+
+  /* footer small */
+  .footer{grid-column:1/-1;text-align:center;color:var(--muted);font-size:13px;margin-top:8px}
+
+  /* responsive */
+  @media (max-width:900px){
+    .wrap{grid-template-columns:1fr; padding-bottom:40px}
+    header.app-head{flex-direction:row;align-items:center}
+  }
+
+  /* small hint badge */
+  .badge{
+    display:inline-block;padding:6px 8px;border-radius:999px;font-weight:700;font-size:12px;
+    background:linear-gradient(90deg,#12233f,#0d1b2b);color:var(--accent);
+  }
+
+  /* level indicator */
+  .levelwrap{display:flex;gap:8px;align-items:center}
+  .lbar{
+    height:8px;background:rgba(255,255,255,0.04);border-radius:6px;overflow:hidden;width:100%;
+  }
+  .lbar > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#ffd776);width:10%}
+</style>
+</head>
+<body>
+  <div class="wrap" role="application" aria-label="TikTok Defuse Game">
+    <header class="app-head">
+      <div class="logo" aria-hidden="true">TT</div>
+      <div>
+        <h1>TikTok Defuse</h1>
+        <p class="lead">Click the bombs to defuse them before they explode. Speed up, combo & survive!</p>
+      </div>
+    </header>
+
+    <aside class="panel controls" aria-label="controls and stats">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="badge">Single File</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-weight:700">Mode: <span id="modeText">Normal</span></div>
+          <small style="color:var(--muted)">Static HTML/CSS/JS</small>
+        </div>
+      </div>
+
+      <div class="stats" aria-hidden="true">
+        <div class="stat">
+          <div id="score">0</div>
+          <small>Score</small>
+        </div>
+        <div class="stat">
+          <div id="lives">3</div>
+          <small>Lives</small>
+        </div>
+        <div class="stat">
+          <div id="level">1</div>
+          <small>Level</small>
+        </div>
+        <div class="stat">
+          <div id="combo">x1</div>
+          <small>Combo</small>
+        </div>
+      </div>
+
+      <div class="levelwrap" style="margin-top:6px">
+        <div style="width:78px;font-size:12px;color:var(--muted)">Progress</div>
+        <div class="lbar" aria-hidden="true"><i id="levelBar" style="width:6%"></i></div>
+      </div>
+
+      <div class="buttons">
+        <button id="startBtn" class="btn">Start Game</button>
+        <button id="pauseBtn" class="btn ghost" disabled>Pause</button>
+        <button id="resetBtn" class="btn ghost" disabled>Reset</button>
+      </div>
+
+      <div class="instructions" role="note">
+        Rules: Multiple bombs appear with short timers. Click a bomb to defuse it and get points. If a bomb reaches 0, you lose a life. Each level increases speed & number of bombs. Try to chain defuses for combo bonus!
+      </div>
+    </aside>
+
+    <main class="panel" aria-label="game board panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="font-weight:700">Board</div>
+        <div style="font-size:13px;color:var(--muted)"><span id="activeBombs">0</span> active</div>
+      </div>
+
+      <div id="board" class="board" role="grid" aria-live="polite" aria-label="bomb board">
+        <!-- bombs injected here -->
+      </div>
+
+      <div class="footer">
+        <small>Tip: For faster reflex practice, press keys 1–6 to defuse first six bombs.</small>
+      </div>
+    </main>
+
+  </div>
+
+<script>
+/*
+  TikTok Defuse - Single-file static game
+  Author: ChatGPT-style assistant
+  Notes:
+    - Click bombs to defuse
+    - Score, levels, lives, combo system
+    - Keyboard shortcuts: 1..6 to click first bombs
+*/
+
+(() => {
+  const boardEl = document.getElementById('board');
+  const startBtn = document.getElementById('startBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const scoreEl = document.getElementById('score');
+  const livesEl = document.getElementById('lives');
+  const levelEl = document.getElementById('level');
+  const comboEl = document.getElementById('combo');
+  const activeBombsEl = document.getElementById('activeBombs');
+  const levelBar = document.getElementById('levelBar');
+  const modeText = document.getElementById('modeText');
+
+  let game = null;
+
+  const DEFAULTS = {
+    startLives: 3,
+    startLevel: 1,
+    baseBombs: 2,
+    maxBombsOnBoard: 6,
+    baseTimer: 6.5, // seconds
+  };
+
+  function rand(min, max){ return Math.random()*(max-min)+min; }
+
+  class Bomb {
+    constructor(id, timeLeft, speedMultiplier=1){
+      this.id = id;
+      this.timeLeft = timeLeft; // seconds
+      this.maxTime = timeLeft;
+      this.speedMultiplier = speedMultiplier;
+      this.el = this.build();
+      this.alive = true;
+      this.exploded = false;
+      this.lastTick = performance.now();
+    }
+
+    build(){
+      const el = document.createElement('div');
+      el.className = 'bomb';
+      el.setAttribute('data-id', this.id);
+      el.setAttribute('role','button');
+      el.setAttribute('tabindex','0');
+
+      // dial
+      const dial = document.createElement('div');
+      dial.className = 'dial';
+      dial.innerHTML = `
+        <svg class="progress-ring" viewBox="0 0 68 68" aria-hidden="true">
+          <circle cx="34" cy="34" r="30" stroke="rgba(255,255,255,0.06)" stroke-width="6" fill="none"></circle>
+          <circle class="pg" cx="34" cy="34" r="30" stroke="${getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#ffcc00'}" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="188.4" stroke-dashoffset="0"></circle>
+        </svg>
+        <div class="timer" aria-hidden="true">`+this._fmt(this.timeLeft)+`</div>
+      `;
+      el.appendChild(dial);
+
+      const label = document.createElement('div');
+      label.className = 'label';
+      label.textContent = 'Bomb #' + (this.id+1);
+      el.appendChild(label);
+
+      const sub = document.createElement('div');
+      sub.className = 'sub';
+      sub.textContent = 'Click to defuse';
+      el.appendChild(sub);
+
+      el.addEventListener('click', ()=> {
+        if (game && game.running) game.defuse(this.id);
+      });
+      el.addEventListener('keydown', (ev)=> {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          if (game && game.running) game.defuse(this.id);
+        }
+      });
+
+      return el;
+    }
+
+    _fmt(t){
+      return (t>=10?Math.floor(t):Math.floor(t)).toString();
+    }
+
+    update(now){
+      if (!this.alive) return;
+      const dt = (now - this.lastTick)/1000 * this.speedMultiplier;
+      this.lastTick = now;
+      this.timeLeft -= dt;
+      if (this.timeLeft <= 0){
+        this.timeLeft = 0;
+        this.alive = false;
+        this.exploded = true;
+        this.onExplode && this.onExplode(this);
+      } else {
+        this.updateUI();
+      }
+    }
+
+    updateUI(){
+      const timer = this.el.querySelector('.timer');
+      timer.textContent = Math.ceil(this.timeLeft);
+      const pct = Math.max(0, this.timeLeft/this.maxTime);
+      const pg = this.el.querySelector('.pg');
+      const circumference = 2*Math.PI*30; // r=30 => ~188.4
+      pg.style.strokeDashoffset = (1 - pct) * circumference;
+      // color shift approaching zero
+      if (pct < 0.35) {
+        this.el.style.boxShadow = '0 6px 28px rgba(255,80,80,0.06)';
+      } else {
+        this.el.style.boxShadow = '';
+      }
+    }
+
+    defuse(){
+      if (!this.alive) return false;
+      this.alive = false;
+      this.el.classList.add('defused');
+      this.el.style.transform = 'scale(.96)';
+      // small vanish animation
+      this.el.animate([{opacity:1, transform:'scale(1)'},{opacity:0, transform:'scale(.6)'}], {duration:240, easing:'ease-in'});
+      setTimeout(()=>{ if (this.el && this.el.parentNode) this.el.parentNode.removeChild(this.el);}, 260);
+      this.onDefuse && this.onDefuse(this);
+      return true;
+    }
+
+    explodeAnim(){
+      this.el.classList.add('explode');
+      const timer = this.el.querySelector('.timer');
+      timer.textContent = 'BOOM';
+      this.el.animate([
+        { transform: 'scale(1)', boxShadow: '0 0 0 rgba(255,80,80,0)' },
+        { transform: 'scale(1.06)', boxShadow: '0 0 60px rgba(255,80,80,0.18)' }
+      ], {duration:700, easing:'ease-out'});
+      setTimeout(()=>{ if (this.el && this.el.parentNode) this.el.parentNode.removeChild(this.el); }, 900);
+    }
+  }
+
+  class Game {
+    constructor(){
+      this.score = 0;
+      this.lives = DEFAULTS.startLives;
+      this.level = DEFAULTS.startLevel;
+      this.combo = 1;
+      this.running = false;
+      this.paused = false;
+      this.bombs = new Map();
+      this._bombCounter = 0;
+      this.lastTime = null;
+      this.spawnTimer = 0;
+      this.spawnInterval = 1.2; // seconds
+      this.levelProgress = 0;
+      this.mode = 'Normal';
+    }
+
+    start(){
+      this.resetState();
+      this.running = true;
+      this.paused = false;
+      this.lastTime = performance.now();
+      this.spawnTimer = 0;
+      startBtn.textContent = 'Running...';
+      startBtn.disabled = true;
+      pauseBtn.disabled = false;
+      resetBtn.disabled = false;
+      modeText.textContent = this.mode;
+      this.loop();
+    }
+
+    resetState(){
+      this.score = 0;
+      this.lives = DEFAULTS.startLives;
+      this.level = DEFAULTS.startLevel;
+      this.combo = 1;
+      this.levelProgress = 0;
+      this.clearBoard();
+      this.updateUI();
+    }
+
+    pauseToggle(){
+      if (!this.running) return;
+      this.paused = !this.paused;
+      pauseBtn.textContent = this.paused ? 'Resume' : 'Pause';
+      if (!this.paused){
+        this.lastTime = performance.now();
+        this.loop();
+      }
+    }
+
+    reset(){
+      this.running = false;
+      this.paused = false;
+      startBtn.textContent = 'Start Game';
+      startBtn.disabled = false;
+      pauseBtn.textContent = 'Pause';
+      pauseBtn.disabled = true;
+      resetBtn.disabled = true;
+      this.clearBoard();
+      this.resetState();
+      this.updateUI();
+    }
+
+    loop(){
+      if (!this.running || this.paused) return;
+      const now = performance.now();
+      const dt = this.lastTime ? (now - this.lastTime)/1000 : 0;
+      this.lastTime = now;
+
+      // update bombs
+      for (const [id, bomb] of Array.from(this.bombs)){
+        bomb.update(now);
+      }
+
+      // spawn logic
+      this.spawnTimer += dt;
+      const bombsOn = this.bombs.size;
+      const targetMax = Math.min(DEFAULTS.maxBombsOnBoard, DEFAULTS.baseBombs + Math.floor(this.level/1.25));
+      if (this.spawnTimer >= this.spawnInterval && bombsOn < targetMax){
+        this.spawnTimer = 0;
+        this.spawnBomb();
+      }
+
+      this.updateUI();
+      requestAnimationFrame(()=>this.loop());
+    }
+
+    spawnBomb(){
+      const id = this._bombCounter++;
+      // timer scales down with level
+      const base = DEFAULTS.baseTimer;
+      const levelFactor = Math.max(0.45, 1 - (this.level-1)*0.06); // shorter timers as level increases
+      const time = rand(base*0.6, base*1.15) * levelFactor;
+      const speed = 1 + (this.level-1)*0.02 + Math.random()*0.12;
+      const b = new Bomb(id, time, speed);
+      b.onExplode = (bomb)=> this.handleExplode(bomb);
+      b.onDefuse = (bomb)=> this.handleDefuse(bomb);
+      this.bombs.set(id, b);
+      boardEl.appendChild(b.el);
+      b.lastTick = performance.now();
+      b.updateUI();
+      this.animateSpawn(b.el);
+      activeBombsEl.textContent = this.bombs.size;
+    }
+
+    animateSpawn(el){
+      el.style.opacity = 0;
+      el.style.transform = 'translateY(6px) scale(.98)';
+      requestAnimationFrame(()=> {
+        el.animate([
+          {opacity:0, transform:'translateY(6px) scale(.98)'},
+          {opacity:1, transform:'translateY(0) scale(1)'}
+        ], {duration:260, easing:'cubic-bezier(.2,.9,.2,1)'});
+        el.style.opacity = 1;
+        el.style.transform = '';
+      });
+    }
+
+    handleExplode(bomb){
+      // remove bomb, deduct life
+      bomb.explodeAnim();
+      this.bombs.delete(bomb.id);
+      this.lives -= 1;
+      this.combo = 1;
+      this.updateUI();
+      activeBombsEl.textContent = this.bombs.size;
+
+      // check game over
+      if (this.lives <= 0){
+        this.gameOver();
+      }
+    }
+
+    handleDefuse(bomb){
+      // award points depending on remaining time and combo
+      const pct = bomb.timeLeft/bomb.maxTime;
+      const basePts = Math.ceil(100 * (0.5 + pct));
+      const pts = Math.round(basePts * this.combo);
+      this.score += pts;
+      this.combo = Math.min(10, this.combo + 0.3); // increasing combo
+      this.bombs.delete(bomb.id);
+      activeBombsEl.textContent = this.bombs.size;
+      // small level progress
+      this.levelProgress += Math.min(1, pct + 0.2);
+      if (this.levelProgress >= 6){
+        this.levelUp();
+      }
+      this.updateUI();
+    }
+
+    defuse(id){
+      const bomb = this.bombs.get(id);
+      if (!bomb) return;
+      bomb.defuse();
+    }
+
+    levelUp(){
+      this.level += 1;
+      this.levelProgress = 0;
+      // speed up spawn a little
+      this.spawnInterval = Math.max(0.5, this.spawnInterval - 0.06);
+      // small visual cue
+      levelBar.style.width = ((this.level % 12) / 12)*100 + '%';
+      // clear half of easy bombs and spawn new
+      for (const [id, b] of this.bombs){
+        if (Math.random() < 0.4){
+          b.defuse();
+          this.bombs.delete(id);
+        }
+      }
+      // small level-up pulse
+      const lvl = document.createElement('div');
+      lvl.textContent = 'LEVEL ' + this.level;
+      lvl.style.position = 'fixed';
+      lvl.style.left = '50%';
+      lvl.style.top = '18%';
+      lvl.style.transform = 'translateX(-50%)';
+      lvl.style.padding = '12px 18px';
+      lvl.style.background = 'linear-gradient(90deg,#ffe79a,#ffd776)';
+      lvl.style.color = '#061024';
+      lvl.style.borderRadius = '12px';
+      lvl.style.zIndex = 9999;
+      lvl.style.fontWeight = 900;
+      document.body.appendChild(lvl);
+      setTimeout(()=> lvl.animate([{opacity:1, transform:'translateX(-50%) scale(1)'},{opacity:0, transform:'translateX(-50%) scale(1.18)'}],{duration:900}).onfinish = ()=> lvl.remove(), 400);
+    }
+
+    updateUI(){
+      scoreEl.textContent = Math.max(0, this.score);
+      livesEl.textContent = Math.max(0, this.lives);
+      levelEl.textContent = this.level;
+      comboEl.textContent = 'x' + Math.floor(this.combo*10)/10;
+      activeBombsEl.textContent = this.bombs.size;
+      const progressPct = Math.min(100, (this.levelProgress / 6) * 100);
+      levelBar.style.width = progressPct + '%';
+    }
+
+    clearBoard(){
+      for (const [id, b] of this.bombs){
+        try { if (b.el && b.el.parentNode) b.el.parentNode.removeChild(b.el); } catch(e){}
+      }
+      this.bombs.clear();
+      activeBombsEl.textContent = 0;
+    }
+
+    gameOver(){
+      this.running = false;
+      startBtn.textContent = 'Start Game';
+      startBtn.disabled = false;
+      pauseBtn.disabled = true;
+      resetBtn.disabled = false;
+      // show overlay
+      this.clearBoard();
+      const over = document.createElement('div');
+      over.style.position='fixed';
+      over.style.left=0;over.style.top=0;over.style.right=0;over.style.bottom=0;
+      over.style.display='flex';over.style.alignItems='center';over.style.justifyContent='center';
+      over.style.background='linear-gradient(180deg, rgba(2,6,23,0.6), rgba(2,6,23,0.9))';
+      over.style.zIndex=9999;
+      over.innerHTML = `
+        <div style="background:linear-gradient(180deg, #071225, #071a2a); padding:22px; border-radius:14px; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,0.6); border:1px solid rgba(255,255,255,0.03); min-width:260px">
+          <div style="font-weight:900;font-size:20px;margin-bottom:6px">Game Over</div>
+          <div style="color:var(--muted);margin-bottom:14px">Score: <strong style="color:#fff">${this.score}</strong></div>
+          <div style="display:flex;gap:8px;justify-content:center">
+            <button id="replay" style="padding:10px 14px;border-radius:8px;border:0;background:linear-gradient(90deg,#ffcc00,#ffd776);cursor:pointer">Play Again</button>
+            <button id="close" style="padding:10px 14px;border-radius:8px;border:0;background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.04);cursor:pointer">Close</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(over);
+      document.getElementById('replay').addEventListener('click', ()=> {
+        over.remove();
+        this.reset();
+        this.start();
+      });
+      document.getElementById('close').addEventListener('click', ()=> {
+        over.remove();
+        this.reset();
+      });
+    }
+  }
+
+  // hook up buttons
+  startBtn.addEventListener('click', ()=>{
+    if (!game) game = new Game();
+    game.start();
+  });
+  pauseBtn.addEventListener('click', ()=>{
+    if (game) game.pauseToggle();
+  });
+  resetBtn.addEventListener('click', ()=>{
+    if (game) game.reset();
+  });
+
+  // keyboard shortcuts 1..6 -> click bombs
+  window.addEventListener('keydown', (ev)=>{
+    if (!game || !game.running || game.paused) return;
+    const k = ev.key;
+    if (/^[1-6]$/.test(k)){
+      const idx = Number(k)-1;
+      const bombs = Array.from(game.bombs.values());
+      if (bombs[idx]) game.defuse(bombs[idx].id);
+    }
+    if (k === 'p') game.pauseToggle();
+  });
+
+  // small sample autoplay for demo when user hovers board (not necessary)
+  // (no autoplay by default)
+
+  // expose for debugging in devtools (optional)
+  window._TikTokGame = {
+    create: ()=> { game = new Game(); return game; },
+  };
+
+  // initial UI state
+  scoreEl.textContent = '0';
+  livesEl.textContent = DEFAULTS.startLives;
+  levelEl.textContent = DEFAULTS.startLevel;
+  comboEl.textContent = 'x1';
+  activeBombsEl.textContent = '0';
+})();
+</script>
+</body>
+</html>
